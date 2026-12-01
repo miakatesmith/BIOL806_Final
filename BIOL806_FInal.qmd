@@ -2,5 +2,3 @@
 title: "BIOL806_Final"
 format: pdf
 ---
-
-yup
