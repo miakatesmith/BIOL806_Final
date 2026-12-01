@@ -25,6 +25,168 @@ library(readxl)
 
 ```
 
+## Plots from Midterm
+
+```{r}
+#To ensure code doesn't run off page
+knitr::opts_chunk$set(echo = TRUE, tidy.opts = list(width.cutoff=30), tidy = TRUE)
+
+#Loading datasets
+div_brix <- read_excel("div_brix.xlsx")
+div_weight <- read_excel("div_weight.xlsx")
+graft_brix <- read_excel("graft_brix.xlsx")
+graft_weight <- read_excel("graft_weight.xlsx")
+
+#Cleaning brix data to only include value not timestamp
+graft_brix <- graft_brix |>
+  mutate(brix = sub(",.*", "", brix))
+
+div_brix <- div_brix |>
+  mutate(brix = sub(",.*", "", brix))
+
+#Removing weird NA column
+graft_brix <- graft_brix |>
+  select(where(~ !all(is.na(.x))))
+
+#creating a function "clean_id" which converts id to text and removes any spaces
+clean_id <- function(x) {trimws(as.character(x))}
+
+#creating objects with only unique id's in weight for matchup w/brix
+valid_div <- unique(clean_id(div_weight$observation))
+valid_graft <- unique(clean_id(graft_weight$observation))
+
+#Creating function to standardize accession names
+extract_accession <- function(x, prefix) 
+{x |>
+    #Removes trial name
+    str_remove(paste0("^", prefix, "_")) |>
+    #removes "plant" and any characters after it
+    str_remove("_plant_\\d+$") |>
+    #Removes "_MEL_" and characters after it
+    str_remove("_MEL_.*$")}
+
+#using extracting function, not perfect (doesn't work for all samples) but will move forward with only samples it works for
+div_brix_cc <- div_brix |>
+  mutate(accession = extract_accession(observation, "262MELDIV"))
+
+graft_brix_cc <- graft_brix |>
+  mutate(accession = extract_accession(observation, "262MELGRAFT"))
+
+div_weight_cc <- div_weight |>
+  mutate(accession = extract_accession(observation, "262MELDIV"))
+
+graft_weight_cc <- graft_weight |>
+  mutate(accession = extract_accession(observation, "262MELGRAFT"))
+
+#Adding in column for grafted/ungrafted to keep track
+div_brix_F <- div_brix_cc |>
+  mutate(trial = "Ungrafted")
+
+graft_brix_F <- graft_brix_cc |>
+  mutate(trial = "Grafted")
+
+div_weight_F <- div_weight_cc |>
+  mutate(trial = "Ungrafted")
+
+graft_weight_F <- graft_weight_cc |>
+  mutate(trial = "Grafted")
+
+#removing NA values from brix
+div_brix_F <- div_brix_F |>
+  filter(!is.na(brix))
+
+graft_brix_F <- graft_brix_F |>
+  filter(!is.na(brix))
+
+# Keep only div accessions that also exist in graft
+div_brix_matched <- div_brix_F |>
+  semi_join(graft_brix_F, by = "accession")
+
+# Keep only graft accessions that also exist in div
+graft_brix_matched <- graft_brix_F |>
+  semi_join(div_brix_F, by = "accession")
+
+# Same for weight
+div_weight_matched <- div_weight_F |>
+  semi_join(graft_weight_F, by = "accession")
+
+graft_weight_matched <- graft_weight_F |>
+  semi_join(div_weight_F, by = "accession")
+
+#Convert data to numeric, group by accession and find means
+div_brix_mean <- div_brix_matched |>
+  mutate(brix = as.numeric(brix)) |>
+  group_by(accession) |>
+  summarise(div_mean = mean(brix))
+
+graft_brix_mean <- graft_brix_matched |>
+  mutate(brix = as.numeric(brix)) |>
+  group_by(accession) |>
+  summarise(graft_mean = mean(brix))
+
+div_weight_mean <- div_weight_matched |>
+  mutate(brix = as.numeric(weight)) |>
+  group_by(accession) |>
+  summarise(div_mean = mean(weight))
+
+graft_weight_mean <- graft_weight_matched |>
+  mutate(brix = as.numeric(weight)) |>
+  group_by(accession) |>
+  summarise(graft_mean = mean(weight))
+
+#Joining datasets
+brix_joined <- left_join(div_brix_mean, graft_brix_mean, by = "accession")
+
+weight_joined <- left_join(div_weight_mean, graft_weight_mean, by = "accession")
+
+#pivoting dataset for graphing
+brix_plot <- brix_joined |>
+  pivot_longer(
+    cols = c(div_mean, graft_mean),
+    names_to = "trial",
+    values_to = "mean_brix")
+
+#graphing dataset 
+ggplot(brix_plot, aes(x = trial, y = mean_brix, fill = trial)) +
+  geom_boxplot() +
+  labs(x = "Trial", y = "Melon Mean % Brix") +
+  scale_x_discrete(labels = c(div_mean = "Ungrafted", graft_mean = "Grafted")) +
+  theme_bw() +
+  theme(legend.position = "none")
+
+#pivoting dataset for graphing
+weight_plot <- weight_joined |>
+  pivot_longer( cols = c(div_mean, graft_mean), names_to = "trial", values_to = "mean_weight")
+
+#graphing dataset
+ggplot(weight_plot, aes(x = trial, y = mean_weight, fill = trial)) + geom_boxplot() + 
+  labs(x = "Trial", y = "Melon Mean Weight (g)") + 
+  scale_x_discrete(labels = c(div_mean = "Ungrafted", graft_mean = "Grafted")) + 
+  theme_bw() + 
+  theme(legend.position = "none")
+
+#shapiro test to ensure that the data is normally distributed
+weight_diff <- weight_joined$graft_mean - weight_joined$div_mean
+shapiro.test(weight_diff)
+
+brix_diff <- brix_joined$graft_mean - brix_joined$div_mean
+shapiro.test(brix_diff)
+
+#Paired t-test to show significance
+t.test(
+  weight_joined$graft_mean,
+  weight_joined$div_mean,
+  paired = TRUE)
+
+t.test(
+  brix_joined$graft_mean,
+  brix_joined$div_mean,
+  paired = TRUE)
+
+```
+
+## Box plot of log ratio of weight between grafted/ungrafted melons:
+
 ```{r}
 #Loading data for boxplots
 
@@ -48,20 +210,7 @@ extract_plot <- function(x)
     #Returns plot number- three digits at end of accession
     str_extract("\\d{3}$")}
 
-#Creating function to standardize accession names
-extract_accession <- function(x, prefix) 
-  {x |>
-    #Removes trial name
-    str_remove(paste0("^", prefix, "_")) |>
-    #removes "plant" and any characters after it
-    str_remove("_plant_\\d+$") |>
-    #Removes "_MEL_" and characters after it
-    str_remove("_MEL_.*$")}
-
-
 ```
-
-## Box plot of log ratio of weight between grafted/ungrafted melons:
 
 ```{r}
 #Standardizing accession names
