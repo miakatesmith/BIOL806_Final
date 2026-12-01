@@ -1,10 +1,14 @@
 ---
 title: "BIOL806_Final"
 format: pdf
+editor_options: 
+  chunk_output_type: console
 ---
 
+## Loading packages & Data
+
 ```{r}
-#Loading packages and data
+#Loading packages
 
 library(lme4)
 library(tidyverse)
@@ -19,6 +23,11 @@ library(plotly)
 library(lubridate)
 library(readxl)
 
+```
+
+```{r}
+#Loading data for boxplots
+
 X262MELDIV_Brix <- read_excel("262MELDIV_BRIX.xlsx")
 X262MELDIV_Weight <- read_excel("262MELDIV_Weight.xlsx")
 X262MELDIV_Storage <- read_excel("262MELDIVcsv_Storage.xlsx")
@@ -28,9 +37,9 @@ X262MELGRAFT_Brix <- read_excel("262MELGRAFT_BRIX.xlsx")
 X262MELGRAFT_Weight <- read_excel("262MELGRAFT_Weight.xlsx")
 X262MELGRAFT_Storage <- read_excel("262MELGRAFT_Storage.xlsx")
 X262MELGRAFT_Fem_Flower <- read_excel("262MELGRAFT_Fem_Flower.xlsx")
-```
 
-```{r}
+Hort_Types <- read_excel("Hort_Types.xlsx")
+
 #Creating function to extract plot numbers
 extract_plot <- function(x) 
   {x |>
@@ -50,11 +59,18 @@ extract_accession <- function(x, prefix)
     str_remove("_MEL_.*$")}
 
 
+```
+
+## Box plot of log ratio of weight between grafted/ungrafted melons:
+
+```{r}
+#Standardizing accession names
 Dweight <- X262MELDIV_Weight |>
-  
+  #using function to extract "plant" name from "accession"
   mutate(plot      = extract_plot(accession),
          accession = extract_accession(accession, "262MELDIV"),
          accession = str_remove(accession, "_\\d{3}$"),
+         #Creating a new column to show graft status
          graft     = "Ungrafted")
 
 Gweight <- X262MELGRAFT_Weight |>
@@ -63,6 +79,103 @@ Gweight <- X262MELGRAFT_Weight |>
          accession = str_remove(accession, "_\\d{3}$"),
          graft     = "Grafted")
 
+#Dropping NA's from datasets
 Dweight <- drop_na(Dweight)
 Gweight <- drop_na(Gweight)
+```
+
+```{r}
+#Adding column for block and assigning plots to rows/blocks
+Dweight <- Dweight |>
+  mutate(blk = case_when(
+    between(as.numeric(plot),   1,  44) ~ 1,
+    between(as.numeric(plot),  47,  90) ~ 2,
+    between(as.numeric(plot),  91, 134) ~ 3,
+    between(as.numeric(plot), 137, 180) ~ 4,
+    between(as.numeric(plot), 181, 224) ~ 5,
+    between(as.numeric(plot), 227, 270) ~ 6),
+    blk = factor(blk))
+
+Gweight <- Gweight |>
+  mutate(blk = case_when(
+    between(as.numeric(plot),   1,  34) ~ 7,
+    between(as.numeric(plot),  35,  68) ~ 8,
+    between(as.numeric(plot),  69, 102) ~ 9,
+    between(as.numeric(plot), 103, 136) ~ 10,
+    between(as.numeric(plot), 137, 168) ~ 11),
+    blk = factor(blk))
+```
+
+```{r}
+#Filtering both datasets down to accessions in common and calculating average weight
+div_weight_mean <- Dweight |>
+  semi_join(Gweight, by = "accession") |>
+  group_by(accession, blk) |>
+  summarise(frtwt = mean(weight), .groups = "drop") |>
+  mutate(graft = "ungrafted")
+
+graft_weight_mean <- Gweight |>
+  semi_join(Dweight, by = "accession") |>
+  group_by(accession, blk) |>
+  summarise(frtwt = mean(weight), .groups = "drop") |>
+  mutate(graft = "grafted")
+
+#Joining div and graft datasets and creating new column for horticultural groups
+weight_hort_groups <- bind_rows(div_weight_mean, graft_weight_mean) |>
+  left_join(Hort_Types, by = "accession")
+```
+
+```{r}
+#Converting "graft/ungraft" to categorical factor
+weight_hort_groups <- weight_hort_groups |>
+  mutate(graft = factor(graft, levels = c("ungrafted", "grafted")))
+
+#Calculating log response ratio between grafted and ungrafted fruit weights
+logratio <- weight_hort_groups |>
+  #removing rows with missing hort groups
+  filter(!is.na(group)) |>
+  #grouping data so calcs happen individually
+  group_by(accession, group, graft) |>
+  #taking natural log of fruit weight and averaging across blocks
+  summarise(lw = mean(log(frtwt), na.rm = TRUE), .groups = "drop") |>
+  #reshaping from long to wide format
+  pivot_wider(names_from = graft, values_from = lw) |>
+  #subtracting ungrafted mean from grafted , giving log ratio
+  mutate(log_ratio = grafted - ungrafted) |>
+  #Dropping any NA's created
+  filter(is.finite(log_ratio))
+
+cols <- c("#6B8E7F", "#C9A66B", "#8E7DBE", "#C97B7B", "#6B9AC4",
+          "#B5A642", "#A0674B", "#7F7F7F", "#4F6D7A")
+
+#If you want to undo natural log for plotting to make it easier to intrpret visually
+#logratiotoexp <- logratio |> mutate(ratio = exp(log_ratio)) 
+
+#Plotting results
+ggplot(logratio, aes(x = group, y = log_ratio, fill = group)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
+  geom_boxplot(outlier.shape = NA, alpha = 0.7) +
+  geom_jitter(width = 0.1, alpha = 0.5, size = 1) +
+  facet_wrap(~ group, scales = "free_x") +
+  scale_fill_manual(values = cols) +
+  labs(x = NULL, y = "Log Ratio of Melon Weight (Grafted / Ungrafted)") +
+  theme_minimal() +
+  theme(legend.position = "none",
+        axis.text.x = element_blank())
+```
+
+```{r}
+#Create a model to see if there is an overall effect on grafting or an interaction between grafting and group
+model <- lmer(log(frtwt) ~ graft * group + (1 | accession) + (1 | graft:blk),
+              data = weight_hort_groups)
+anova(model)
+
+# Compare grafted vs. ungrafted within each horticultural group
+emm <- emmeans(model, ~ graft | group)
+# Computes grafted - ungrafted on the log scale
+pairs(emm, reverse = TRUE) 
+
+# Back-transform to ratios (grafted / ungrafted) with 95% confidence intervals
+summary(pairs(emm, reverse = TRUE), type = "response")
+
 ```
