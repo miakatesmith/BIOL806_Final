@@ -31,18 +31,27 @@ X262MELGRAFT_Fem_Flower <- read_excel("262MELGRAFT_Fem_Flower.xlsx")
 ```
 
 ```{r}
+#Creating function to extract plot numbers
 extract_plot <- function(x) 
   {x |>
+    #Removing "_plant_" and any characters after it
     str_remove("_plant_\\d+$") |>
+    #Returns plot number- three digits at end of accession
     str_extract("\\d{3}$")}
 
+#Creating function to standardize accession names
 extract_accession <- function(x, prefix) 
   {x |>
+    #Removes trial name
     str_remove(paste0("^", prefix, "_")) |>
+    #removes "plant" and any characters after it
     str_remove("_plant_\\d+$") |>
+    #Removes "_MEL_" and characters after it
     str_remove("_MEL_.*$")}
 
+
 Dweight <- X262MELDIV_Weight |>
+  
   mutate(plot      = extract_plot(accession),
          accession = extract_accession(accession, "262MELDIV"),
          accession = str_remove(accession, "_\\d{3}$"),
