@@ -2,3 +2,58 @@
 title: "BIOL806_Final"
 format: pdf
 ---
+
+```{r}
+#Loading packages and data
+
+library(lme4)
+library(tidyverse)
+library(lmerTest)
+library(dplyr)
+library(tidyr)
+library(emmeans)
+library(ggplot2)
+library(stringr)
+library(scales)
+library(plotly)
+library(lubridate)
+library(readxl)
+
+X262MELDIV_Brix <- read_excel("262MELDIV_BRIX.xlsx")
+X262MELDIV_Weight <- read_excel("262MELDIV_Weight.xlsx")
+X262MELDIV_Storage <- read_excel("262MELDIVcsv_Storage.xlsx")
+X262MELDIV_Fem_Flower <- read_excel("262MELDIV_Fem_Flower.xlsx")
+
+X262MELGRAFT_Brix <- read_excel("262MELGRAFT_BRIX.xlsx")
+X262MELGRAFT_Weight <- read_excel("262MELGRAFT_Weight.xlsx")
+X262MELGRAFT_Storage <- read_excel("262MELGRAFT_Storage.xlsx")
+X262MELGRAFT_Fem_Flower <- read_excel("262MELGRAFT_Fem_Flower.xlsx")
+```
+
+```{r}
+extract_plot <- function(x) 
+  {x |>
+    str_remove("_plant_\\d+$") |>
+    str_extract("\\d{3}$")}
+
+extract_accession <- function(x, prefix) 
+  {x |>
+    str_remove(paste0("^", prefix, "_")) |>
+    str_remove("_plant_\\d+$") |>
+    str_remove("_MEL_.*$")}
+
+Dweight <- X262MELDIV_Weight |>
+  mutate(plot      = extract_plot(accession),
+         accession = extract_accession(accession, "262MELDIV"),
+         accession = str_remove(accession, "_\\d{3}$"),
+         graft     = "Ungrafted")
+
+Gweight <- X262MELGRAFT_Weight |>
+  mutate(plot      = extract_plot(accession),
+         accession = extract_accession(accession, "262MELGRAFT"),
+         accession = str_remove(accession, "_\\d{3}$"),
+         graft     = "Grafted")
+
+Dweight <- drop_na(Dweight)
+Gweight <- drop_na(Gweight)
+```
