@@ -22,7 +22,7 @@ library(scales)
 library(plotly)
 library(lubridate)
 library(readxl)
-
+library(pbkrtest)
 ```
 
 ## Plots from Midterm
@@ -294,6 +294,48 @@ logratio <- weight_hort_groups |>
   #Dropping any NA's created
   filter(is.finite(log_ratio))
 
+```
+
+```{r}
+#Create a model to see if there is an overall effect on grafting or an interaction between grafting and group
+model <- lmer(log(frtwt) ~ graft * group + (1 | accession) + (1| accession:graft) + (1 | graft:blk), data = weight_hort_groups)
+
+#Checking efficacy of random effects & impacts on data
+isSingular(model)
+VarCorr(model)
+
+#Residual checks
+plot(model)
+qqnorm(resid(model)); qqline(resid(model))
+
+#ANOVA
+anova(model, ddf= "Kenward-Roger")
+
+# Compare grafting effects within groups
+emm <- emmeans(model, ~ graft | group, type = "response")
+con <- contrast(emm, "revpairwise")
+#Compare grafting effects between groups
+contrast(emmeans(model, ~ graft * group), interaction = "revpairwise")
+
+#Adding asterisks for significance
+res <- summary(con, infer = TRUE, adjust = "none") |>
+  as.data.frame() |>
+  mutate(p_adj = p.adjust(p.value, method = "BH"),
+         label = case_when(p_adj < 0.001 ~ "***",
+                           p_adj < 0.01  ~ "**",
+                           p_adj < 0.05  ~ "*",
+                           TRUE          ~ ""))
+sig <- res |>
+  filter(label != "") |>
+  select(group, label) |>
+  left_join(logratio |>
+              group_by(group) |>
+              summarise(y = max(log_ratio, na.rm = TRUE) + 0.05),
+            by = "group")
+
+```
+
+```{r}
 cols <- c("#6B8E7F", "#C9A66B", "#8E7DBE", "#C97B7B", "#6B9AC4",
           "#B5A642", "#A0674B", "#7F7F7F", "#4F6D7A")
 
@@ -305,26 +347,12 @@ ggplot(logratio, aes(x = group, y = log_ratio, fill = group)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
   geom_boxplot(outlier.shape = NA, alpha = 0.7) +
   geom_jitter(width = 0.1, alpha = 0.5, size = 1) +
+  geom_text(data = sig, aes(x = group, y = y, label = label),
+            inherit.aes = FALSE, size = 6) +
   facet_wrap(~ group, scales = "free_x") +
   scale_fill_manual(values = cols) +
   labs(x = NULL, y = "Log Ratio of Melon Weight (Grafted / Ungrafted)") +
   theme_minimal() +
   theme(legend.position = "none",
         axis.text.x = element_blank())
-```
-
-```{r}
-#Create a model to see if there is an overall effect on grafting or an interaction between grafting and group
-model <- lmer(log(frtwt) ~ graft * group + (1 | accession) + (1 | graft:blk),
-              data = weight_hort_groups)
-anova(model)
-
-# Compare grafted vs. ungrafted within each horticultural group
-emm <- emmeans(model, ~ graft | group)
-# Computes grafted - ungrafted on the log scale
-pairs(emm, reverse = TRUE) 
-
-# Back-transform to ratios (grafted / ungrafted) with 95% confidence intervals
-summary(pairs(emm, reverse = TRUE), type = "response")
-
 ```
