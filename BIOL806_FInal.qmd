@@ -280,7 +280,7 @@ weight_hort_groups <- weight_hort_groups |>
   mutate(graft = factor(graft, levels = c("ungrafted", "grafted")))
 
 #Calculating log response ratio between grafted and ungrafted fruit weights
-logratio <- weight_hort_groups |>
+weightlogratio <- weight_hort_groups |>
   #removing rows with missing hort groups
   filter(!is.na(group)) |>
   #grouping data so calcs happen individually
@@ -298,37 +298,37 @@ logratio <- weight_hort_groups |>
 
 ```{r}
 #Create a model to see if there is an overall effect on grafting or an interaction between grafting and group
-model <- lmer(log(frtwt) ~ graft * group + (1 | accession) + (1| accession:graft) + (1 | graft:blk), data = weight_hort_groups)
+Wmodel <- lmer(log(frtwt) ~ graft * group + (1 | accession) + (1| accession:graft) + (1 | graft:blk), data = weight_hort_groups)
 
 #Checking efficacy of random effects & impacts on data
-isSingular(model)
-VarCorr(model)
+isSingular(Wmodel)
+VarCorr(Wmodel)
 
 #Residual checks
-plot(model)
-qqnorm(resid(model)); qqline(resid(model))
+plot(Wmodel)
+qqnorm(resid(Wmodel)); qqline(resid(Wmodel))
 
 #ANOVA
-anova(model, ddf= "Kenward-Roger")
+anova(Wmodel, ddf= "Kenward-Roger")
 
 # Compare grafting effects within groups
-emm <- emmeans(model, ~ graft | group, type = "response")
-con <- contrast(emm, "revpairwise")
+Wemm <- emmeans(Wmodel, ~ graft | group, type = "response")
+Wcon <- contrast(Wemm, "revpairwise")
 #Compare grafting effects between groups
-contrast(emmeans(model, ~ graft * group), interaction = "revpairwise")
+contrast(emmeans(Wmodel, ~ graft * group), interaction = "revpairwise")
 
 #Adding asterisks for significance
-res <- summary(con, infer = TRUE, adjust = "none") |>
+Wres <- summary(con, infer = TRUE, adjust = "none") |>
   as.data.frame() |>
   mutate(p_adj = p.adjust(p.value, method = "BH"),
          label = case_when(p_adj < 0.001 ~ "***",
                            p_adj < 0.01  ~ "**",
                            p_adj < 0.05  ~ "*",
                            TRUE          ~ ""))
-sig <- res |>
+Wsig <- Wres |>
   filter(label != "") |>
   select(group, label) |>
-  left_join(logratio |>
+  left_join(weightlogratio |>
               group_by(group) |>
               summarise(y = max(log_ratio, na.rm = TRUE) + 0.05),
             by = "group")
@@ -343,11 +343,11 @@ cols <- c("#6B8E7F", "#C9A66B", "#8E7DBE", "#C97B7B", "#6B9AC4",
 #logratiotoexp <- logratio |> mutate(ratio = exp(log_ratio)) 
 
 #Plotting results
-ggplot(logratio, aes(x = group, y = log_ratio, fill = group)) +
+ggplot(weightlogratio, aes(x = group, y = log_ratio, fill = group)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
   geom_boxplot(outlier.shape = NA, alpha = 0.7) +
   geom_jitter(width = 0.1, alpha = 0.5, size = 1) +
-  geom_text(data = sig, aes(x = group, y = y, label = label),
+  geom_text(data = Wsig, aes(x = group, y = y, label = label),
             inherit.aes = FALSE, size = 6) +
   facet_wrap(~ group, scales = "free_x") +
   scale_fill_manual(values = cols) +
@@ -355,4 +355,362 @@ ggplot(logratio, aes(x = group, y = log_ratio, fill = group)) +
   theme_minimal() +
   theme(legend.position = "none",
         axis.text.x = element_blank())
+```
+
+## % Brix Box Plot Log Ratio
+
+```{r}
+#Standardizing accession names
+Dbrix <- X262MELDIV_Brix |>
+  #using function to extract "plant" name from "accession"
+  mutate(plot      = extract_plot(accession),
+         accession = extract_accession(accession, "262MELDIV"),
+         accession = str_remove(accession, "_\\d{3}$"),
+         #Creating a new column to show graft status
+         graft     = "Ungrafted")
+
+Gbrix <- X262MELGRAFT_Brix |>
+  mutate(plot      = extract_plot(accession),
+         accession = extract_accession(accession, "262MELGRAFT"),
+         accession = str_remove(accession, "_\\d{3}$"),
+         graft     = "Grafted")
+
+#Dropping NA's from datasets
+Dbrix <- drop_na(Dbrix)
+Gbrix <- drop_na(Gbrix)
+
+
+#Removing timestamp from data 
+Dbrix <- Dbrix |>
+  mutate(brix = sub(",.*", "", brix))
+
+Gbrix <- Gbrix |>
+  mutate(brix = sub(",.*", "", brix))
+
+#Adding column for block and assigning plots to rows/blocks
+Dbrix <- Dbrix |>
+  mutate(blk = case_when(
+    between(as.numeric(plot),   1,  44) ~ 1,
+    between(as.numeric(plot),  47,  90) ~ 2,
+    between(as.numeric(plot),  91, 134) ~ 3,
+    between(as.numeric(plot), 137, 180) ~ 4,
+    between(as.numeric(plot), 181, 224) ~ 5,
+    between(as.numeric(plot), 227, 270) ~ 6),
+    blk = factor(blk))
+
+Gbrix <- Gbrix |>
+  mutate(blk = case_when(
+    between(as.numeric(plot),   1,  34) ~ 7,
+    between(as.numeric(plot),  35,  68) ~ 8,
+    between(as.numeric(plot),  69, 102) ~ 9,
+    between(as.numeric(plot), 103, 136) ~ 10,
+    between(as.numeric(plot), 137, 168) ~ 11),
+    blk = factor(blk))
+
+#Filtering both datasets down to accessions in common and calculating average weight
+div_brix_mean <- Dbrix |>
+  semi_join(Gbrix, by = "accession") |>
+  mutate(brix = as.numeric(brix)) |>
+  group_by(accession, blk) |>
+  summarise(brix = mean(brix), .groups = "drop") |>
+  mutate(graft = "ungrafted")
+
+graft_brix_mean <- Gbrix |>
+  semi_join(Dbrix, by = "accession") |>
+  mutate(brix = as.numeric(brix)) |>
+  group_by(accession, blk) |>
+  summarise(brix = mean(brix), .groups = "drop") |>
+  mutate(graft = "grafted")
+
+#Joining div and graft datasets and creating new column for horticultural groups
+brix_hort_groups <- bind_rows(div_brix_mean, graft_brix_mean) |>
+  left_join(Hort_Types, by = "accession")
+
+#Converting "graft/ungraft" to categorical factor
+brix_hort_groups <- brix_hort_groups |>
+  mutate(graft = factor(graft, levels = c("ungrafted", "grafted")))
+
+#Calculating log response ratio between grafted and ungrafted fruit weights
+brixlogratio <- brix_hort_groups |>
+  #removing rows with missing hort groups
+  filter(!is.na(group)) |>
+  #grouping data so calcs happen individually
+  group_by(accession, group, graft) |>
+  #taking natural log of fruit weight and averaging across blocks
+  summarise(lw = mean(log(brix), na.rm = TRUE), .groups = "drop") |>
+  #reshaping from long to wide format
+  pivot_wider(names_from = graft, values_from = lw) |>
+  #subtracting ungrafted mean from grafted , giving log ratio
+  mutate(log_ratio = grafted - ungrafted) |>
+  #Dropping any NA's created
+  filter(is.finite(log_ratio))
+
+#Create a model to see if there is an overall effect on grafting or an interaction between grafting and group
+Bmodel <- lmer(log(brix) ~ graft * group + (1 | accession) + (1| accession:graft) + (1 | graft:blk), data = brix_hort_groups)
+
+#Checking efficacy of random effects & impacts on data
+isSingular(Bmodel)
+VarCorr(Bmodel)
+
+#Residual checks
+plot(Bmodel)
+qqnorm(resid(Bmodel)); qqline(resid(Bmodel))
+
+#ANOVA
+anova(Bmodel, ddf= "Kenward-Roger")
+
+# Compare grafting effects within groups
+Bemm <- emmeans(Bmodel, ~ graft | group, type = "response")
+Bcon <- contrast(Bemm, "revpairwise")
+#Compare grafting effects between groups
+contrast(emmeans(model, ~ graft * group), interaction = "revpairwise")
+
+#Plotting results
+ggplot(brixlogratio, aes(x = group, y = log_ratio, fill = group)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
+  geom_boxplot(outlier.shape = NA, alpha = 0.7) +
+  geom_jitter(width = 0.1, alpha = 0.5, size = 1) +
+  facet_wrap(~ group, scales = "free_x") +
+  scale_fill_manual(values = cols) +
+  labs(x = NULL, y = "Log Ratio of Melon Brix % (Grafted / Ungrafted)") +
+  theme_minimal() +
+  theme(legend.position = "none",
+        axis.text.x = element_blank())
+```
+
+## Storage 
+
+```{r}
+Dstore <- X262MELDIV_Storage |>
+  #using function to extract "plant" name from "accession"
+  mutate(plot      = extract_plot(accession),
+         accession = extract_accession(accession, "262MELDIV"),
+         accession = str_remove(accession, "_\\d{3}$"),
+         #Creating a new column to show graft status
+         graft     = "Ungrafted")
+
+Gstore <- X262MELGRAFT_Storage |>
+  mutate(plot      = extract_plot(accession),
+         accession = extract_accession(accession, "262MELGRAFT"),
+         accession = str_remove(accession, "_\\d{3}$"),
+         graft     = "Grafted")
+
+Dstore <- drop_na(Dstore)
+Gstore <- drop_na(Gstore)
+
+
+library(stringr)
+
+clean_date <- function(x) {
+  x <- as.character(x)
+  
+  # Remove everything after the first comma
+  x <- str_trim(str_split_fixed(x, ",", 2)[, 1])
+  
+  # Identify Excel serial dates
+  is_serial <- str_detect(x, "^\\d{5}$")
+  
+  # Convert Excel serial dates
+  x[is_serial] <- as.character(
+    as.Date(as.numeric(x[is_serial]),
+            origin = "1899-12-30")
+  )
+  
+  # Trim timestamps and convert to Date
+  as.Date(substr(x, 1, 10), format = "%Y-%m-%d")
+}
+
+Gstore <- Gstore |>
+  mutate(discard_date = clean_date(discard_date)) |>
+  mutate(harvest_date = clean_date(harvest_date))
+
+Dstore <- Dstore |>
+  mutate(discard_date = clean_date(discard_date)) |>
+  mutate(harvest_date = clean_date(harvest_date))
+
+#Add replicate number
+Gstore <- Gstore |>
+  group_by(plot) |>
+  mutate(replicate = row_number()) |>
+  ungroup()
+
+Dstore <- Dstore |>
+  group_by(plot) |>
+  mutate(replicate = row_number()) |>
+  ungroup()
+
+#add storage days column
+Gstore <- Gstore |>
+  mutate(storage_days = as.numeric(discard_date - harvest_date))
+
+Dstore <- Dstore |>
+  mutate(storage_days = as.numeric(discard_date - harvest_date))
+
+#Adding column for block and assigning plots to rows/blocks
+Dstore <- Dstore |>
+  mutate(block = case_when(
+    between(as.numeric(plot),   1,  44) ~ 1,
+    between(as.numeric(plot),  47,  90) ~ 2,
+    between(as.numeric(plot),  91, 134) ~ 3,
+    between(as.numeric(plot), 137, 180) ~ 4,
+    between(as.numeric(plot), 181, 224) ~ 5,
+    between(as.numeric(plot), 227, 270) ~ 6),
+    block = factor(block))
+
+Gstore <- Gstore |>
+  mutate(block = case_when(
+    between(as.numeric(plot),   1,  34) ~ 7,
+    between(as.numeric(plot),  35,  68) ~ 8,
+    between(as.numeric(plot),  69, 102) ~ 9,
+    between(as.numeric(plot), 103, 136) ~ 10,
+    between(as.numeric(plot), 137, 168) ~ 11),
+    block = factor(block))
+
+
+
+#Joining datasets
+storage_joined <- bind_rows(Dstore, Gstore)
+
+```
+
+```{r}
+#standardizing data
+storage_joined <- storage_joined |>
+  mutate(
+    accession = as.character(accession),
+    plot = as.character(plot),
+    replicate = as.factor(replicate),
+    block = as.factor(block),
+    storage_days = as.numeric(storage_days),
+    graft = factor(graft,
+                      levels = c("Ungrafted", "Grafted")))
+```
+
+```{r}
+ggplot(storage_joined, aes(
+  x = reorder(accession, storage_days, FUN = median),
+  y = storage_days
+)) +
+  geom_boxplot(fill = "lightblue", alpha = 0.7) +
+  geom_jitter(aes(color = graft),
+              width = 0.15, alpha = 0.7) +
+  labs(
+    title = "Storage Life by Accession",
+    x = "Accession",
+    y = "Storage Days",
+    color = "Grafting Status"
+  ) +
+  theme_classic() +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1, size = 2))
+```
+
+```{r}
+# Identify accessions with median storage > 20 days
+high_storage <- storage_joined |>
+  group_by(accession) |>
+  filter(median(storage_days, na.rm = TRUE) > 20) |>
+  ungroup()
+
+# Create boxplot
+ggplot(high_storage, aes(
+  x = reorder(accession, storage_days, FUN = median),
+  y = storage_days
+)) +
+  geom_boxplot(
+    fill = "lightgray",
+    color = "gray30",
+    width = 0.6,
+    outlier.shape = NA
+  ) +
+  geom_jitter(
+    aes(color = graft),
+    width = 0.2,
+    alpha = 0.7,
+    size = 2
+  ) +
+  scale_color_manual(
+    values = c(
+      "Ungrafted" = "#2878A5",
+      "Grafted" = "#D98236"
+    )
+  ) +
+  labs(
+    title = "Storage Life of High-Performing Melon Accessions",
+    subtitle = "Accessions with median storage duration > 20 days",
+    x = "Accession",
+    y = "Storage Days",
+    color = "Grafting Status"
+  ) +
+  theme_classic(base_size = 12) +
+  theme(
+    axis.text.x = element_text(
+      angle = 90,
+      hjust = 1,
+      vjust = 0.5,
+      size = 5
+    ),
+    legend.position = "top",
+    plot.title = element_text(face = "bold", size = 14)
+  )
+```
+
+```{r}
+#Mixed model to determine if some accessions are higher-performing for storage
+
+storage_accession <- lmer(
+  storage_days ~ accession +
+    (1 | block) +
+    (1 | block:accession:plot),
+  data = storage_joined,
+  REML = TRUE
+)
+
+anova(storage_accession)
+
+accession_results <- as.data.frame(
+  emmeans(storage_accession, ~ accession)
+) |>
+  arrange(desc(emmean))
+
+head(accession_results, 20)
+
+#To see grafting effects
+storage_grafting <- lmer(
+  storage_days ~ accession * graft +
+    (1 | block) +
+    (1 | block:accession:plot),
+  data = shared_accessions,
+  REML = TRUE
+)
+
+anova(storage_grafting)
+```
+
+```{r}
+library(ggplot2)
+
+accession_results |>
+  slice_max(emmean, n = 20) |>
+  ggplot(aes(
+    x = reorder(accession, emmean),
+    y = emmean
+  )) +
+  geom_point(
+    color = "#2878A5",
+    size = 3
+  ) +
+  geom_errorbar(
+    aes(ymin = lower.CL, ymax = upper.CL),
+    width = 0.2,
+    color = "gray40"
+  ) +
+  coord_flip() +
+  labs(
+    title = "Top 20 Melon Accessions for Storage Duration",
+    subtitle = "Estimated marginal means from mixed-effects model",
+    x = "Accession",
+    y = "Estimated Storage Duration (days)"
+  ) +
+  theme_classic(base_size = 12)
 ```
