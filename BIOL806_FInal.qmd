@@ -320,18 +320,18 @@ contrast(emmeans(Wmodel, ~ graft * group), interaction = "revpairwise")
 #Adding asterisks for significance
 Wres <- summary(con, infer = TRUE, adjust = "none") |>
   as.data.frame() |>
-  mutate(p_adj = p.adjust(p.value, method = "BH"),
-         label = case_when(p_adj < 0.001 ~ "***",
-                           p_adj < 0.01  ~ "**",
-                           p_adj < 0.05  ~ "*",
-                           TRUE          ~ ""))
+  mutate(
+    p_adj = p.adjust(p.value, method = "BH"),
+    label = case_when(
+      p_adj < 0.001 ~ "***",
+      p_adj < 0.01  ~ "**",
+      p_adj < 0.05  ~ "*",
+      TRUE          ~ ""))
+
 Wsig <- Wres |>
   filter(label != "") |>
-  select(group, label) |>
-  left_join(weightlogratio |>
-              group_by(group) |>
-              summarise(y = max(log_ratio, na.rm = TRUE) + 0.05),
-            by = "group")
+  select(group, label)
+
 
 ```
 
@@ -342,16 +342,31 @@ cols <- c("#6B8E7F", "#C9A66B", "#8E7DBE", "#C97B7B", "#6B9AC4",
 #If you want to undo natural log for plotting to make it easier to intrpret visually
 #logratiotoexp <- logratio |> mutate(ratio = exp(log_ratio)) 
 
+#To add n labels
+n_labels <- weightlogratio |>
+  count(group) |>
+  mutate(label = paste0(group, " (n = ", n, ")"))
+
+lab_vec <- setNames(n_labels$label, n_labels$group)
+
 #Plotting results
 ggplot(weightlogratio, aes(x = group, y = log_ratio, fill = group)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
   geom_boxplot(outlier.shape = NA, alpha = 0.7) +
   geom_jitter(width = 0.1, alpha = 0.5, size = 1) +
-  geom_text(data = Wsig, aes(x = group, y = y, label = label),
-            inherit.aes = FALSE, size = 6) +
-  facet_wrap(~ group, scales = "free_x") +
+  geom_text(
+    data = Wsig,
+    aes(x = group, y = Inf, label = label),
+    inherit.aes = FALSE,
+    size = 6,
+    vjust = 1.2
+  ) +
+  facet_wrap(~ group, scales = "free_x",
+             labeller = labeller(group = lab_vec)) +
   scale_fill_manual(values = cols) +
-  labs(x = NULL, y = "Log Ratio of Melon Weight (Grafted / Ungrafted)") +
+  scale_y_continuous(expand = expansion(mult = c(0.05, 0.15))) +
+  coord_cartesian(clip = "off") +
+  labs(x = NULL, y = NULL) +
   theme_minimal() +
   theme(legend.position = "none",
         axis.text.x = element_blank())
