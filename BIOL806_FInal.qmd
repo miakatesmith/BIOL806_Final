@@ -1,13 +1,16 @@
 ---
-title: "BIOL806_Final"
-format: pdf
+title: "An Exploration of Grafting Effects on Melon Yield, Quality and Storage"
+author: "Mia Smith"
+format:
+  pdf:
+    pdf-engine: lualatex
+    geometry:
+      - margin=0.75in
 editor_options: 
   chunk_output_type: console
 ---
 
-## Loading packages & Data
-
-```{r}
+```{r warning = FALSE, message = FALSE, echo = FALSE}
 #Loading packages
 
 library(lme4)
@@ -25,9 +28,25 @@ library(readxl)
 library(pbkrtest)
 ```
 
-## Plots from Midterm
+### Introduction
 
-```{r}
+Grafting is a cultural agriculture practice that can be employed by growers who want to improve plant vigor and protect against a range of biotic and abiotic stresses. Grafting works by connecting the vascular tissue of one plant (scion) to another (root stock) and allowing them to heal together as one plant with traits from both components. Typically, rootstocks for grafting are bred for their soil-borne disease resistance, but they can also be bred for other beneficial traits like drought or extreme temperature tolerance (Guan & Zhao 2014). While grafting melons to hearty rootstocks can improve their resilience against disease, it can also have an effect on fruit size and flavor (Ye et al. 2025). In this study, heirloom melon scions, which were expected to have low disease resistance, were grafted onto an interspecific squash rootstock, Flexifort F1, to provide some protection against soil borne diseases (Paramount Seeds Inc.). For every grafted plant in the trial, a plant of the same variety was grown ungrafted in an adjacent trial. The current literature consensus is that grafting in melons typically has a positive effect on fruit weight and a negative effect on fruit % brix (Ohletz & Loy 2021). Data from this study has confirmed the consensus on weight but still disagrees with the grafting effect on % brix consensus.
+
+There are currently 19 recognized horticultural groups of melon (Pitrat 2016). These groups, though their specific members are perpetually debated, allow us to categorize the vast diversity of the fruit. For instance, the common “honeydew” and “cantaloupe” varieties belong to the groups, Inodorus and Reticulatus, respectively. Inodorus includes the winter melons, while reticulatus includes muskmelons, the proper name for what we call “cantaloupe” here in the U.S. Interestingly, the effects of grafting have been shown to be differentially expressed across various horticultural groups of melon (Kyriacou et al. 2017). This was tested and observed here, though limitations of the study make it unclear whether the results are significant. 
+
+Storage is a major limitation for melon production, and is the main driver of the somewhat boring, flavorless melons which have been available in grocery stores for the past fifty years (Wang et al. 2024). In many fruit groups, capability of long-term storage is dependent on whether or not they are climacteric. Climacteric fruits are characterized by detachment from plant upon ripening and the ability to produce high levels of ethylene once detached, which leads to post-harvest ripening. Some examples of climacteric fruits include tomatoes, bananas, and kiwis. These fruits differ from non-climacteric ones like blueberries, strawberries, and grapes, which don’t ripen once they’re detached from their plant. Melons are a unique group of fruits in that some of their members are climacteric, and others are non-climacteric (Nimmakayala et al. 2016). Due to this, there is a wide range of storage capacities in melons. Typically, climacteric fruit is associated with sweeter and deeper flavors, and this holds true in melon. This explains the lack of deep flavors in commercial hybrid melons sold at the grocery store- they have been bred to be less climacteric and thus, more shelf stable. In a sample of over 200 heirloom melon varieties, we sought to better understand which varieties hold the best storage capabilities.
+
+### Methods
+
+Six graphs were made for this project, each showing a different aspect of the analysis. First, two exploratory graphs were made as a quick check of significance in difference of melon weight and % brix between grafted and ungrafted individuals. Four raw data sets were used in this analysis: grafted weight, grafted % brix, ungrafted weight, ungrafted % brix. Each contained observation names which correspond to individual fruit and the weight/%brix value for that fruit. As two melon trials were involved, observation names were not identical, which posed an issue for data matching. Standardized variety codes needed to be extracted from each observation unit for later matching. This was achieved using a custom function that extracted part of the observation name within a predictable parameter. Not all observation names were uniform in the original data set, which posed a challenge when extracting variety codes. The decision was made to leave data points with non-uniform observation names behind, as there was a sufficient sample size without them. Some light data cleaning such as removing excess non-relevant data was conducted in both trial sets. Raw weight data sets for both trials did not contain NA values, but the % brix sets did, and NA values were removed. Ungrafted data sets for % brix and weight were joined with their grafted counterparts, and averages of all fruit for both values were calculated within varieties. Rows without variety matches were removed. This left 92 brix samples and 88 weight varieties to be compared. Once data was organized, the two sets were pivoted to long format and graphed in box and whisker plots using ggplot (Fig. 1 & Fig 2). A Shapiro-Wilk normality test was then performed on both sets to determine if a paired t-test may be used to analyze significance. Finally, a paired t-test was performed on each data set.
+
+Given the results of that analysis, it became important to explore any differences between horticultural groups within this trial. To do this, two facet-wrapped boxplots were constructed, each showing one variable (weight or % brix) compared across groups. After cleaning the data in the same manner as the first two plots, a model was created to understand the interactions between grafting and group, using the lme4 package. The model mapped the log difference between the grafted weights and ungrafted weights for each variety. This was done in order to represent the percent change between each variety rather than the difference, which would allow naturally heavier and lighter varieties to skew the data. The model was checked for random effects and residuals. An anova with Kenward-Roger degrees of freedom was then performed on the data, and a pairwise analysis was made to compare grafting effects within and between groups. In the weight plot (Fig. 3), two groups (Inodorus and Reticulatus) were then marked for significance, and the results were plotted using ggplot. Due to a lack of significance in the data, the % brix plot (Fig. 4) was left as is, and the weight plot was more fine-tuned. Groups with a sample size less than 6 were removed from the graph, and stylistic touches were added.
+
+Finally, two graphs were created through analysis of storage capacity. After data cleaning, a ggplot graph (Fig. 5) was made of the storage life of the 20 highest performing melon accessions for storage. Mini boxplots show the spread of data from each accession, and they are color-coded by grafted and ungrafted. A mixed model was then created to determine if some accessions were statistically higher-performing than others. An anova was then performed, and the top 20 melon accessions for storage capacity were graphed again to better show their estimated storage duration (Fig. 6). 
+
+### Results
+
+```{r warning = FALSE, message = FALSE, echo = FALSE}
 #To ensure code doesn't run off page
 knitr::opts_chunk$set(echo = TRUE, tidy.opts = list(width.cutoff=30), tidy = TRUE)
 
@@ -158,13 +177,26 @@ ggplot(brix_plot, aes(x = trial, y = mean_brix, fill = trial)) +
 weight_plot <- weight_joined |>
   pivot_longer( cols = c(div_mean, graft_mean), names_to = "trial", values_to = "mean_weight")
 
+
+
+```
+
+**Figure 1. Mean % brix for each variety of melon across ungrafted and grafted trials.** Box plots show the distribution of % brix values for the grafted (n = 92) and ungrafted (n = 92) melons. Center lines indicate medians, box limits indicate the 25th and 75th percentiles, whiskers extend to 1.5 times the interquartile range, and individual points represent outliers. Means were not significantly different (p = 0.0732, paired t-test) between groups.
+
+```{r}
+
+```
+
+```{r warning = FALSE, message = FALSE, echo = FALSE}
 #graphing dataset
 ggplot(weight_plot, aes(x = trial, y = mean_weight, fill = trial)) + geom_boxplot() + 
   labs(x = "Trial", y = "Melon Mean Weight (g)") + 
   scale_x_discrete(labels = c(div_mean = "Ungrafted", graft_mean = "Grafted")) + 
   theme_bw() + 
   theme(legend.position = "none")
+```
 
+```{r include = FALSE}
 #shapiro test to ensure that the data is normally distributed
 weight_diff <- weight_joined$graft_mean - weight_joined$div_mean
 shapiro.test(weight_diff)
@@ -173,21 +205,19 @@ brix_diff <- brix_joined$graft_mean - brix_joined$div_mean
 shapiro.test(brix_diff)
 
 #Paired t-test to show significance
-t.test(
-  weight_joined$graft_mean,
+t.test(weight_joined$graft_mean,
   weight_joined$div_mean,
   paired = TRUE)
 
-t.test(
-  brix_joined$graft_mean,
+t.test(brix_joined$graft_mean,
   brix_joined$div_mean,
   paired = TRUE)
-
 ```
 
-## Box plot of log ratio of weight between grafted/ungrafted melons:
+\
+**Figure 2. Mean weight for each variety of melon across ungrafted and grafted trials.** Box plots show the distribution of weight values for the grafted (n = 88) and ungrafted (n = 88) melons. Center lines indicate medians, box limits indicate the 25th and 75th percentiles, whiskers extend to 1.5 times the interquartile range, and individual points represent outliers. The mean weight in grafted melons was found to be significantly larger (p = 8.889e-07, paired t-test) than the ungrafted melons.
 
-```{r}
+```{r warning = FALSE, message = FALSE, echo = FALSE}
 #Loading data for boxplots
 
 X262MELDIV_Brix <- read_excel("262MELDIV_BRIX.xlsx")
@@ -210,9 +240,6 @@ extract_plot <- function(x)
     #Returns plot number- three digits at end of accession
     str_extract("\\d{3}$")}
 
-```
-
-```{r}
 #Standardizing accession names
 Dweight <- X262MELDIV_Weight |>
   #using function to extract "plant" name from "accession"
@@ -231,9 +258,7 @@ Gweight <- X262MELGRAFT_Weight |>
 #Dropping NA's from datasets
 Dweight <- drop_na(Dweight)
 Gweight <- drop_na(Gweight)
-```
 
-```{r}
 #Adding column for block and assigning plots to rows/blocks
 Dweight <- Dweight |>
   mutate(blk = case_when(
@@ -253,9 +278,7 @@ Gweight <- Gweight |>
     between(as.numeric(plot), 103, 136) ~ 10,
     between(as.numeric(plot), 137, 168) ~ 11),
     blk = factor(blk))
-```
 
-```{r}
 #Filtering both datasets down to accessions in common and calculating average weight
 div_weight_mean <- Dweight |>
   semi_join(Gweight, by = "accession") |>
@@ -272,9 +295,7 @@ graft_weight_mean <- Gweight |>
 #Joining div and graft datasets and creating new column for horticultural groups
 weight_hort_groups <- bind_rows(div_weight_mean, graft_weight_mean) |>
   left_join(Hort_Types, by = "accession")
-```
 
-```{r}
 #Converting "graft/ungraft" to categorical factor
 weight_hort_groups <- weight_hort_groups |>
   mutate(graft = factor(graft, levels = c("ungrafted", "grafted")))
@@ -294,9 +315,11 @@ weightlogratio <- weight_hort_groups |>
   #Dropping any NA's created
   filter(is.finite(log_ratio))
 
+
+
 ```
 
-```{r}
+```{r include = FALSE}
 #Create a model to see if there is an overall effect on grafting or an interaction between grafting and group
 Wmodel <- lmer(log(frtwt) ~ graft * group + (1 | accession) + (1| accession:graft) + (1 | graft:blk), data = weight_hort_groups)
 
@@ -314,28 +337,29 @@ anova(Wmodel, ddf= "Kenward-Roger")
 # Compare grafting effects within groups
 Wemm <- emmeans(Wmodel, ~ graft | group, type = "response")
 Wcon <- contrast(Wemm, "revpairwise")
+
+Wcon
 #Compare grafting effects between groups
 contrast(emmeans(Wmodel, ~ graft * group), interaction = "revpairwise")
 
+```
+
+```{r warning = FALSE, message = FALSE, echo = FALSE}
+
 #Adding asterisks for significance
-Wres <- summary(con, infer = TRUE, adjust = "none") |>
+Wres <- summary(Wcon, infer = TRUE, adjust = "none") |>
   as.data.frame() |>
-  mutate(
-    p_adj = p.adjust(p.value, method = "BH"),
-    label = case_when(
-      p_adj < 0.001 ~ "***",
-      p_adj < 0.01  ~ "**",
-      p_adj < 0.05  ~ "*",
-      TRUE          ~ ""))
+  mutate(p_adj = p.adjust(p.value, method = "BH"),
+         label = case_when(
+           p_adj < 0.001 ~ "***",
+           p_adj < 0.01  ~ "**",
+           p_adj < 0.05  ~ "*",
+           TRUE          ~ ""))
 
 Wsig <- Wres |>
   filter(label != "") |>
   select(group, label)
 
-
-```
-
-```{r}
 cols <- c("#6B8E7F", "#C9A66B", "#8E7DBE", "#C97B7B", "#6B9AC4",
           "#B5A642", "#A0674B", "#7F7F7F", "#4F6D7A")
 
@@ -349,13 +373,19 @@ n_labels <- weightlogratio |>
 
 lab_vec <- setNames(n_labels$label, n_labels$group)
 
+#To filter down to only four groups
+keep <- c("Ameri", "Cantalupensis", "Inodorus", "Reticulatus")  
+
+wl_sub   <- weightlogratio %>% filter(group %in% keep)
+Wsig_sub <- Wsig           %>% filter(group %in% keep)
+
 #Plotting results
-ggplot(weightlogratio, aes(x = group, y = log_ratio, fill = group)) +
+weight_boxplot <- ggplot(wl_sub, aes(x = group, y = log_ratio, fill = group)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
-  geom_boxplot(outlier.shape = NA, alpha = 0.7) +
-  geom_jitter(width = 0.1, alpha = 0.5, size = 1) +
+  geom_boxplot(outlier.shape = NA, alpha = 0.7, width = 0.5) +
+  #geom_jitter(width = 0.1, alpha = 0.5, size = 1) +
   geom_text(
-    data = Wsig,
+    data = Wsig_sub,
     aes(x = group, y = Inf, label = label),
     inherit.aes = FALSE,
     size = 6,
@@ -364,17 +394,30 @@ ggplot(weightlogratio, aes(x = group, y = log_ratio, fill = group)) +
   facet_wrap(~ group, scales = "free_x",
              labeller = labeller(group = lab_vec)) +
   scale_fill_manual(values = cols) +
-  scale_y_continuous(expand = expansion(mult = c(0.05, 0.15))) +
-  coord_cartesian(clip = "off") +
-  labs(x = NULL, y = NULL) +
+  scale_x_discrete(expand = expansion(add = 0.4)) +
+  scale_y_continuous(breaks = seq(-1, 1, 0.5),
+                     expand = expansion(mult = 0)) +
+  coord_cartesian(ylim = c(-0.5, 1), clip = "off") +
+  labs(x = NULL, y = "Natural log fold change") +
   theme_minimal() +
   theme(legend.position = "none",
-        axis.text.x = element_blank())
+        axis.text.x = element_blank(), panel.border = element_rect(color = "black", fill = NA, linewidth = 0.4))
+
+  ggsave(
+  "graph100.png",
+  plot = weight_boxplot,
+  width = 6.69,
+  height = 3.92,
+  units = "in",
+  dpi = 300
+)
+
+weight_boxplot
 ```
 
-## % Brix Box Plot Log Ratio
+**Figure 3. Fruit weight response to grafting across melon horticultural groups.** Boxplots show the natural log ratio of fruit weight, ln(grafted vs. ungrafted), for different horticultural groups. The dashed line at 0 indicates no difference, positive values indicate heavier grafted fruit, and negative values indicate lighter grafted fruit. Asterisks mark groups where a change in fruit weight was significant (\*p \<0.05; \*\*\*p\<0.001: Benjamini-Hochberg adjusted). Horticultural groups with fewer than 6 varieties are not shown. 
 
-```{r}
+```{r warning = FALSE, message = FALSE, echo = FALSE}
 #Standardizing accession names
 Dbrix <- X262MELDIV_Brix |>
   #using function to extract "plant" name from "accession"
@@ -460,6 +503,10 @@ brixlogratio <- brix_hort_groups |>
   #Dropping any NA's created
   filter(is.finite(log_ratio))
 
+
+```
+
+```{r include = FALSE}
 #Create a model to see if there is an overall effect on grafting or an interaction between grafting and group
 Bmodel <- lmer(log(brix) ~ graft * group + (1 | accession) + (1| accession:graft) + (1 | graft:blk), data = brix_hort_groups)
 
@@ -477,8 +524,13 @@ anova(Bmodel, ddf= "Kenward-Roger")
 # Compare grafting effects within groups
 Bemm <- emmeans(Bmodel, ~ graft | group, type = "response")
 Bcon <- contrast(Bemm, "revpairwise")
+
+Bcon
 #Compare grafting effects between groups
-contrast(emmeans(model, ~ graft * group), interaction = "revpairwise")
+contrast(emmeans(Bmodel, ~ graft * group), interaction = "revpairwise")
+```
+
+```{r warning = FALSE, message = FALSE, echo = FALSE}
 
 #Plotting results
 ggplot(brixlogratio, aes(x = group, y = log_ratio, fill = group)) +
@@ -493,9 +545,9 @@ ggplot(brixlogratio, aes(x = group, y = log_ratio, fill = group)) +
         axis.text.x = element_blank())
 ```
 
-## Storage 
+**Figure 4. Fruit % brix response to grafting across melon horticultural groups.** Boxplots show the natural log ratio of fruit % brix, ln(grafted vs. ungrafted), for different horticultural groups. The dashed line at 0 indicates no difference, positive values indicate sweeter grafted fruit, and negative values indicate less sweet grafted fruit. No significant differences between the groups was found.
 
-```{r}
+```{r warning = FALSE, message = FALSE, echo = FALSE}
 Dstore <- X262MELDIV_Storage |>
   #using function to extract "plant" name from "accession"
   mutate(plot      = extract_plot(accession),
@@ -505,36 +557,31 @@ Dstore <- X262MELDIV_Storage |>
          graft     = "Ungrafted")
 
 Gstore <- X262MELGRAFT_Storage |>
+  #using function to extract "plant" name from "accession"
   mutate(plot      = extract_plot(accession),
          accession = extract_accession(accession, "262MELGRAFT"),
          accession = str_remove(accession, "_\\d{3}$"),
+         #Creating a new column to show graft status
          graft     = "Grafted")
 
 Dstore <- drop_na(Dstore)
 Gstore <- drop_na(Gstore)
 
-
-library(stringr)
-
+#Creating function to clean up date with timestamp
 clean_date <- function(x) {
   x <- as.character(x)
-  
   # Remove everything after the first comma
   x <- str_trim(str_split_fixed(x, ",", 2)[, 1])
-  
   # Identify Excel serial dates
   is_serial <- str_detect(x, "^\\d{5}$")
-  
   # Convert Excel serial dates
   x[is_serial] <- as.character(
     as.Date(as.numeric(x[is_serial]),
-            origin = "1899-12-30")
-  )
-  
+            origin = "1899-12-30"))
   # Trim timestamps and convert to Date
-  as.Date(substr(x, 1, 10), format = "%Y-%m-%d")
-}
+  as.Date(substr(x, 1, 10), format = "%Y-%m-%d")}
 
+#Using function to make date clean
 Gstore <- Gstore |>
   mutate(discard_date = clean_date(discard_date)) |>
   mutate(harvest_date = clean_date(harvest_date))
@@ -581,113 +628,57 @@ Gstore <- Gstore |>
     between(as.numeric(plot), 137, 168) ~ 11),
     block = factor(block))
 
-
-
 #Joining datasets
 storage_joined <- bind_rows(Dstore, Gstore)
 
-```
-
-```{r}
 #standardizing data
 storage_joined <- storage_joined |>
-  mutate(
-    accession = as.character(accession),
+  mutate(accession = as.character(accession),
     plot = as.character(plot),
     replicate = as.factor(replicate),
     block = as.factor(block),
     storage_days = as.numeric(storage_days),
     graft = factor(graft,
-                      levels = c("Ungrafted", "Grafted")))
-```
+                   levels = c("Ungrafted", "Grafted")))
 
-```{r}
-ggplot(storage_joined, aes(
-  x = reorder(accession, storage_days, FUN = median),
-  y = storage_days
-)) +
-  geom_boxplot(fill = "lightblue", alpha = 0.7) +
-  geom_jitter(aes(color = graft),
-              width = 0.15, alpha = 0.7) +
-  labs(
-    title = "Storage Life by Accession",
-    x = "Accession",
-    y = "Storage Days",
-    color = "Grafting Status"
-  ) +
-  theme_classic() +
-  theme(
-    axis.text.x = element_text(angle = 90, hjust = 1, size = 2))
-```
-
-```{r}
 # Identify accessions with median storage > 20 days
 high_storage <- storage_joined |>
   group_by(accession) |>
   filter(median(storage_days, na.rm = TRUE) > 20) |>
   ungroup()
 
-# Create boxplot
-ggplot(high_storage, aes(
-  x = reorder(accession, storage_days, FUN = median),
-  y = storage_days
-)) +
-  geom_boxplot(
-    fill = "lightgray",
-    color = "gray30",
-    width = 0.6,
-    outlier.shape = NA
-  ) +
-  geom_jitter(
-    aes(color = graft),
-    width = 0.2,
-    alpha = 0.7,
-    size = 2
-  ) +
-  scale_color_manual(
-    values = c(
-      "Ungrafted" = "#2878A5",
-      "Grafted" = "#D98236"
-    )
-  ) +
+# Graphing dataset
+ggplot(high_storage, aes( x = reorder(accession, storage_days, FUN = median),y = storage_days)) + geom_boxplot( fill = "lightgray",color = "gray30",width = 0.6, outlier.shape = NA) +
+  geom_jitter(aes(color = graft), width = 0.2, alpha = 0.7, size = 2) +
+  scale_color_manual(values = c("Ungrafted" = "#2878A5",
+      "Grafted" = "#D98236")) +
   labs(
-    title = "Storage Life of High-Performing Melon Accessions",
-    subtitle = "Accessions with median storage duration > 20 days",
     x = "Accession",
     y = "Storage Days",
-    color = "Grafting Status"
-  ) +
+    color = "Grafting Status") +
   theme_classic(base_size = 12) +
-  theme(
-    axis.text.x = element_text(
+  theme(axis.text.x = element_text(
       angle = 90,
       hjust = 1,
       vjust = 0.5,
-      size = 5
-    ),
-    legend.position = "top",
-    plot.title = element_text(face = "bold", size = 14)
-  )
+      size = 5),
+      legend.position = "none",
+    plot.title = element_text(face = "bold", size = 14))
+#Mixed model to determine if some accessions are higher-performing for storage
+storage_accession <- lmer(storage_days ~ accession + (1 | block) + (1 | block:accession:plot), data = storage_joined, REML = TRUE)
+
+
 ```
 
-```{r}
-#Mixed model to determine if some accessions are higher-performing for storage
+**Figure 5. Storage life of high-performing melon accessions.** Accessions with median storage duration of more than 20 days are shown. Blue accessions are ungrafted and oranges are grafted. Boxplots show the distribution of individuals within each accession. 
 
-storage_accession <- lmer(
-  storage_days ~ accession +
-    (1 | block) +
-    (1 | block:accession:plot),
-  data = storage_joined,
-  REML = TRUE
-)
+```{r include = FALSE}
 
+#anova
 anova(storage_accession)
 
-accession_results <- as.data.frame(
-  emmeans(storage_accession, ~ accession)
-) |>
+accession_results <- as.data.frame(emmeans(storage_accession, ~ accession)) |>
   arrange(desc(emmean))
-
 head(accession_results, 20)
 
 #To see grafting effects
@@ -695,37 +686,80 @@ storage_grafting <- lmer(
   storage_days ~ accession * graft +
     (1 | block) +
     (1 | block:accession:plot),
-  data = shared_accessions,
-  REML = TRUE
-)
+  data = storage_joined,
+  REML = TRUE)
 
 anova(storage_grafting)
 ```
 
-```{r}
-library(ggplot2)
+```{r warning = FALSE, message = FALSE, echo = FALSE}
 
+#Graphing top 20 best storage
 accession_results |>
   slice_max(emmean, n = 20) |>
-  ggplot(aes(
-    x = reorder(accession, emmean),
-    y = emmean
-  )) +
-  geom_point(
-    color = "#2878A5",
-    size = 3
-  ) +
-  geom_errorbar(
-    aes(ymin = lower.CL, ymax = upper.CL),
+  ggplot(aes( x = reorder(accession, emmean), y = emmean)) +
+  geom_point(color = "#2878A5", size = 3) +
+  geom_errorbar(aes(ymin = lower.CL, ymax = upper.CL),
     width = 0.2,
-    color = "gray40"
-  ) +
+    color = "gray40") +
   coord_flip() +
   labs(
-    title = "Top 20 Melon Accessions for Storage Duration",
-    subtitle = "Estimated marginal means from mixed-effects model",
     x = "Accession",
-    y = "Estimated Storage Duration (days)"
-  ) +
-  theme_classic(base_size = 12)
+    y = "Estimated Storage Duration (days)" ) +
+  theme_classic(base_size = 11) +
+  theme(plot.title.position = "plot",
+        plot.title = element_text(size = 13),
+        plot.subtitle = element_text(size = 10))
 ```
+
+**Figure 6. Top 20 melon accessions for storage duration.** Estimated marginal means from a mixed-effects model are shown for the top 20 highest performing melon accessions for storage. It was found that these 20 accessions are significantly better at storing than the rest (p = 2.2e-16, anova).
+
+### Discussion
+
+The overall effect of grafting on melon weight in this analysis was found to be significant. This was expected as it is a widely observed and accepted concept in the literature (Ohletz & Loy 2021). When parsed out into horticultural groups, however, only those belonging to Reticulatus and Inodorus actually experienced a statistically significant change (Fig. 3). Due to small sample sizes, and these two groups dominating the overall sample set, this explains the results of the preliminary analysis (Fig. 2). The results of an anova and a pairwise analysis showed that the biggest source of variation in the population was by accession, and that groups differ strongly from each other. 
+
+Grafting did not have a significant impact on brix % in the melons analyzed. It was previously hypothesized that grafting would negatively impact brix % due to a reported and observed decline in flavor which is common among grafted melons (Ye et al., 2025). % Brix is used as a proxy for flavor, as that is a trait that can be extremely hard to quantify. However, as % brix values are only representative sugar content (soluble solids), it does not provide a complete picture of melon flavor by any means (Ercan et al., 2024). Although grafting was expected to negatively impact % brix, it makes sense that it was not significant. It is possible that flavor quality was negatively affected by grafting, but that the pure sugar content of the fruit remained the same or similar.
+
+Out of over 250 varieties sampled in this trial, there were 20 varieties that excelled in terms of storage over the others. An anova revealed that storage life did differ among accessions and that there was no effect of grafting on a variety’s storage capacity.
+
+There are a few limitations of this analysis. The data set was created through a preliminary trial of grafted and ungrafted melons with a number of confounding factors. Though the two trials took place in the same field, one was in the upper part of the field and the other in the lower. To completely eliminate the effect of certain environmental factors, the trials would need to be randomized together. Additionally, the averages obtained for each melon variety could have come from sets with different sample sizes across trials. For any given accession, there could have been 1-3 fruit samples, but there was no statistical control for that factor. Lastly, this is a smaller subset of melons than what was originally included in the data set, but their names could not be standardized in a consistent way which led to elimination of those samples. This was also not a randomized process; the data which was omitted was from UNH elite lines and commercial hybrid melons, so entire sub-groups of the larger data set were omitted from the analysis. It is likely that grafting has some positive impact on the size of melon fruits. As this is a preliminary test of a larger and more complex data set, no meaningful conclusions can be made about the effect of grafting on fruit weight. Overall, this is a promising first step in a longer analysis of the effects of grafting on a wide array of melon varieties.
+
+### References
+
+Bates, D et al. (2015). Fitting Linear Mixed-Effects Models Using lme4. Journal of Statistical Software, 67(1), 1-48. doi:10.18637/jss.v067.i01.
+
+Ercan, U et al. (2024). Quantitative Assessment of Brix in Grafted Melon Cultivars: A Machine Learning and Regression-Based Approach. Foods (Basel, Switzerland), 13(23), 3858. <https://doi.org/10.3390/foods13233858>
+
+Guan, W., & Zhao, X. (2014). Techniques for melon grafting (HS1257). University of Florida, IFAS Extension. https://www.sare.org/wpcontent/uploads/Techniques-for-Melon-Grafting.pdf
+
+Halekoh, U & Højsgaard, S (2014). A Kenward-Roger Approximation and Parametric Bootstrap Methods for Tests in Linear Mixed Models - The R Package pbkrtest. Journal of Statistical Software, 59(9), 1-30. URL https://www.jstatsoft.org/v59/i09/.
+
+Kuznetsova A, et al. (2017). “lmerTest Package: Tests in Linear Mixed Effects Models.” \_Journal of Statistical Software\_, \*82\*(13), 1-26. doi:10.18637/jss.v082.i13 \<<https://doi.org/10.18637/jss.v082.i13>\>.
+
+Kyriacou, M et al. (2017). Vegetable Grafting: The Implications of a Growing Agronomic Imperative for Vegetable Fruit Quality and Nutritive Value. Frontiers in plant science, 8, 741. <https://doi.org/10.3389/fpls.2017.00741> 
+
+Lenth R, Piaskowski J (2026). \_emmeans: Estimated Marginal Means, aka Least-Squares Means\_. doi:10.32614/CRAN.package.emmeans \<https://doi.org/10.32614/CRAN.package.emmeans\>, R package version 2.0.2,\<[https://CRAN.R-project.org/package=emmeans](https://cran.r-project.org/package=emmeans)\>.
+
+Nimmakayala, P et al. (2016) Genome-Wide Differentiation of Various Melon Horticultural Groups for Use in GWAS for Fruit Firmness and Construction of  a High Resolution Genetic Map.  Front. Plant Sci. 7:1437. doi: 10.3389/fpls.2016.01437 
+
+Ohletz, J. L. & Loy, J. B. (2021). Grafting Melons Increases Yield, Extends the Harvest Season, and Prevents Sudden Wilt in New England. HortTechnology, 31(1), 101–114. https://[doi.org/10.21273/HORTTECH04669-20](http://doi.org/10.21273/HORTTECH04669-20)4
+
+Ooms, J & Denney, B (2026). writexl: Export Data Frames to Excel ‘xlsx’ Format. doi:10.32614/CRAN.package.writexl https://doi.org/10.32614/CRAN.package.writexl, R package version 2.0.1, [https://CRAN.R-project.org/package=writexl](https://cran.r-project.org/package=writexl).
+
+Paramount Seeds Inc. (n.d.). Flexifort F1 cucurbit rootstock (non-pelleted). Retrieved from <https://paramountseeds.com/products/flexifort-cucurbit-rootstock-non-pelleted>
+
+Pitrat, M. 2016. Melon genetic resources: Phenotypic diversity and horticultural taxonomy. In: Grumet, R., N. Katzir, and J. Garcia-Mas (eds.), Genetics and Genomics of Cucurbitaceae. Springer, Cham, pp. 25-60.
+
+R Core Team (2025). R: A Language and Environment for Statistical Computing. R Foundation for Statistical Computing, Vienna, Austria. [https://www.R-project.org/](https://www.r-project.org/)
+
+Wang, H et al. (2024). Research progress on the effects of postharvest storage methods on melon quality. PeerJ, 12, e17800. https://doi.org/10.7717/peerj.17800
+
+Wickham, H et al.  (2019). “Welcome to the tidyverse.” Journal of Open Source Software, 4(43), 1686. doi:10.21105/joss.01686 <https://doi.org/10.21105/joss.01686>.
+
+Wickham, H & Bryan, J (2025). readxl: Read Excel Files. doi:10.32614/CRAN.package.readxl https://doi.org/10.32614/CRAN.package.readxl, R package version 1.4.5, https://CRAN.R- [project.org/package=readxl](http://project.org/package=readxl).
+
+Wickham, H et al. (2026). dplyr: A Grammar of Data Manipulation. doi:10.32614/CRAN.package.dplyr https://doi.org/10.32614/CRAN.package.dplyr, R package version 1.2.1, [https://CRAN.R-project.org/package=dplyr](https://cran.r-project.org/package=dplyr).
+
+Ye, H et al. (2025). Effects of grafting with different rootstocks on fruit yield and quality of muskmelon under continuous cropping. Horticulturae, 11(2), 183.https://doi.org/10.3390/horticulturae11020183
+
+\
